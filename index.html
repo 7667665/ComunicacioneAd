@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PCM – Modulación por Pulsos Codificados</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Sora:wght@300;400;600;700&display=swap');
+  :root {
+    --bg: #0b0e14;
+    --bg2: #111520;
+    --bg3: #181d2a;
+    --border: #ffffff14;
+    --border2: #ffffff22;
+    --txt: #e8eaf0;
+    --txt2: #8892a4;
+    --txt3: #4a5568;
+    --green: #00e5a0;
+    --green2: #00b37d;
+    --amber: #f0a500;
+    --red: #ff4d6d;
+    --blue: #4d9fff;
+    --purple: #a78bfa;
+    --accent: #00e5a0;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--txt);
+    font-family: 'Sora', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ── TOP BAR ─────────────────────────────────────────── */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+    flex-shrink: 0;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; }
+  .logo-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 8px var(--green);
+  }
+  .logo-txt { font-size: 13px; font-weight: 600; color: var(--txt); letter-spacing: .04em; }
+  .logo-sub { font-size: 11px; color: var(--txt2); font-weight: 300; margin-top: 1px; }
+
+  /* progress dots */
+  .dots { display: flex; gap: 6px; align-items: center; }
+  .dot {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--border2); cursor: pointer;
+    transition: all .25s; border: none;
+  }
+  .dot.active { background: var(--green); box-shadow: 0 0 6px var(--green); width: 22px; border-radius: 4px; }
+  .dot:hover:not(.active) { background: var(--txt3); }
+
+  /* slide counter */
+  .slide-counter { font-size: 12px; color: var(--txt2); font-family: 'JetBrains Mono', monospace; }
+
+  /* ── MAIN CONTENT ─────────────────────────────────────── */
+  .main { flex: 1; display: flex; overflow: hidden; }
+
+  /* sidebar */
+  .sidebar {
+    width: 240px; flex-shrink: 0;
+    border-right: 1px solid var(--border);
+    padding: 24px 0;
+    display: flex; flex-direction: column; gap: 2px;
+    overflow-y: auto;
+  }
+  .menu-item {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 20px; cursor: pointer;
+    border-left: 3px solid transparent;
+    transition: all .2s; font-size: 13px; color: var(--txt2);
+    background: none; border-top: none; border-right: none; border-bottom: none;
+    width: 100%; text-align: left;
+  }
+  .menu-item:hover { color: var(--txt); background: var(--border); }
+  .menu-item.active { color: var(--green); border-left-color: var(--green); background: #00e5a00d; }
+  .menu-num {
+    font-family: 'JetBrains Mono', monospace; font-size: 11px;
+    color: var(--txt3); width: 18px; flex-shrink: 0;
+  }
+  .menu-item.active .menu-num { color: var(--green); }
+  .menu-label { font-size: 12px; line-height: 1.4; }
+
+  /* stage */
+  .stage { flex: 1; overflow-y: auto; padding: 32px 40px; display: flex; flex-direction: column; gap: 0; }
+
+  /* ── SLIDES ───────────────────────────────────────────── */
+  .slide { display: none; flex-direction: column; gap: 20px; animation: fadeIn .3s ease; }
+  .slide.active { display: flex; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+
+  .slide-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--green); background: #00e5a012; border: 1px solid #00e5a030;
+    padding: 4px 12px; border-radius: 99px;
+  }
+  .slide-title { font-size: 26px; font-weight: 700; color: var(--txt); line-height: 1.3; }
+  .slide-title span { color: var(--green); }
+  .slide-desc { font-size: 14px; color: var(--txt2); line-height: 1.75; max-width: 680px; }
+
+  /* canvas cards */
+  .canvas-card {
+    background: #060912; border: 1px solid var(--border2);
+    border-radius: var(--radius); overflow: hidden; position: relative;
+  }
+  .canvas-label {
+    position: absolute; top: 10px; left: 14px;
+    font-family: 'JetBrains Mono', monospace; font-size: 10px;
+    color: var(--txt3); letter-spacing: .08em; text-transform: uppercase; pointer-events: none;
+  }
+  canvas { display: block; width: 100%; }
+
+  /* code block */
+  .code-wrap {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .code-header {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 16px; border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+  }
+  .code-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .code-file { font-size: 12px; color: var(--txt2); font-family: 'JetBrains Mono', monospace; margin-left: auto; }
+  pre {
+    padding: 16px 20px; font-family: 'JetBrains Mono', monospace;
+    font-size: 13px; line-height: 1.9; color: #adbac7; overflow-x: auto;
+  }
+  .kw { color: #ff7b72; }
+  .fn { color: #d2a8ff; }
+  .num { color: #79c0ff; }
+  .cm { color: #8b949e; font-style: italic; }
+  .var { color: #e3b341; }
+  .hl-line { background: #00e5a012; display: block; margin: 0 -20px; padding: 0 20px; border-left: 3px solid var(--green); }
+
+  /* controls */
+  .controls {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px 20px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .ctrl-row { display: flex; align-items: center; gap: 12px; }
+  .ctrl-label { font-size: 12px; color: var(--txt2); min-width: 120px; font-family: 'JetBrains Mono', monospace; }
+  .ctrl-val {
+    font-size: 13px; font-weight: 600; color: var(--green);
+    min-width: 70px; text-align: right; font-family: 'JetBrains Mono', monospace;
+  }
+  input[type=range] {
+    flex: 1; -webkit-appearance: none; height: 4px;
+    border-radius: 2px; background: var(--border2); outline: none;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+    background: var(--green); cursor: pointer; box-shadow: 0 0 8px var(--green);
+    transition: transform .15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  /* info grid */
+  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .info-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+  }
+  .info-card h4 { font-size: 14px; font-weight: 600; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+  .info-card p { font-size: 13px; color: var(--txt2); line-height: 1.6; }
+  .info-card .ic { font-size: 16px; }
+
+  /* legend */
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; }
+  .leg { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--txt2); }
+  .leg-line { width: 20px; height: 3px; border-radius: 2px; }
+  .leg-dot-s { width: 10px; height: 10px; border-radius: 50%; }
+
+  /* bits grid */
+  .bits-scroll { max-height: 160px; overflow-y: auto; }
+  .bits-grid { display: flex; flex-wrap: wrap; gap: 6px; }
+  .bit-card {
+    background: var(--bg3); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 6px 10px;
+    font-family: 'JetBrains Mono', monospace; min-width: 72px; text-align: center;
+  }
+  .bit-bin { font-size: 13px; font-weight: 600; color: var(--green); letter-spacing: .12em; }
+  .bit-dec { font-size: 10px; color: var(--txt3); margin-top: 2px; }
+
+  /* stats row */
+  .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .stat-card {
+    background: var(--bg2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; text-align: center;
+  }
+  .stat-num { font-size: 28px; font-weight: 700; font-family: 'JetBrains Mono', monospace; }
+  .stat-lbl { font-size: 11px; color: var(--txt2); margin-top: 4px; letter-spacing: .04em; text-transform: uppercase; }
+
+  /* nyquist comparison */
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+  /* ── BOTTOM NAV ───────────────────────────────────────── */
+  .bottomnav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 40px; border-top: 1px solid var(--border);
+    background: var(--bg); flex-shrink: 0;
+  }
+  .nav-btn {
+    display: flex; align-items: center; gap: 8px;
+    padding: 9px 22px; border-radius: var(--radius-sm);
+    border: 1px solid var(--border2); background: none;
+    color: var(--txt); font-size: 13px; font-weight: 600;
+    cursor: pointer; font-family: 'Sora', sans-serif;
+    transition: all .2s;
+  }
+  .nav-btn:hover:not(:disabled) { border-color: var(--green); color: var(--green); }
+  .nav-btn:disabled { opacity: .3; cursor: not-allowed; }
+  .nav-btn.primary { background: var(--green); border-color: var(--green); color: #000; }
+  .nav-btn.primary:hover:not(:disabled) { background: var(--green2); border-color: var(--green2); color: #000; }
+  .nav-hint { font-size: 11px; color: var(--txt3); font-family: 'JetBrains Mono', monospace; }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <div>
+      <div class="logo-txt">PCM · Señales y Sistemas</div>
+      <div class="logo-sub">Modulación por Pulsos Codificados</div>
+    </div>
+  </div>
+  <div class="dots" id="dots"></div>
+  <div class="slide-counter" id="counter">1 / 7</div>
+</header>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <button class="menu-item active" onclick="goTo(0)">
+      <span class="menu-num">00</span>
+      <span class="menu-label">Introducción a PCM</span>
+    </button>
+    <button class="menu-item" onclick="goTo(1)">
+      <span class="menu-num">01</span>
+      <span class="menu-label">Señal analógica</span>
+    </button>
+    <button class="menu-item" onclick="goTo(2)">
+      <span class="menu-num">02</span>
+      <span class="menu-label">Muestreo</span>
+    </button>
+    <button class="menu-item" onclick="goTo(3)">
+      <span class="menu-num">03</span>
+      <span class="menu-label">Cuantización</span>
+    </button>
+    <button class="menu-item" onclick="goTo(4)">
+      <span class="menu-num">04</span>
+      <span class="menu-label">Codificación binaria</span>
+    </button>
+    <button class="menu-item" onclick="goTo(5)">
+      <span class="menu-num">05</span>
+      <span class="menu-label">Reconstrucción</span>
+    </button>
+    <button class="menu-item" onclick="goTo(6)">
+      <span class="menu-num">06</span>
+      <span class="menu-label">Error de cuantización</span>
+    </button>
+  </nav>
+
+  <!-- STAGE -->
+  <main class="stage" id="stage">
+
+    <!-- ── SLIDE 0: INTRO ─────────────────────────────── -->
+    <div class="slide active" id="slide-0">
+      <div class="slide-badge">Introducción</div>
+      <div class="slide-title">¿Qué es <span>PCM</span>?</div>
+      <div class="slide-desc">La <strong style="color:var(--txt)">Modulación por Pulsos Codificados</strong> convierte una señal analógica continua en una secuencia de bits digitales. Es el método base en telefonía, audio digital (CD, MP3) y comunicaciones modernas.</div>
+      <div class="canvas-card">
+        <div class="canvas-label">flujo PCM completo</div>
+        <canvas id="c0" height="200"></canvas>
+      </div>
+      <div class="info-grid">
+        <div class="info-card">
+          <h4><span class="ic" style="color:var(--blue)">①</span> Muestreo</h4>
+          <p>Se capturan muestras de la señal en instantes de tiempo equiespaciados con frecuencia fm.</p>
+        </div>
+        <div class="info-card">
+          <h4><span class="ic" style="color:var(--amber)">②</span> Cuantización</h4>
+          <p>Cada muestra se aproxima al nivel discreto más cercano de entre 2ⁿ niveles posibles.</p>
+        </div>
+        <div class="info-card">
+          <h4><span class="ic" style="color:var(--purple)">③</span> Codificación</h4>
+          <p>Cada nivel se expresa como un código binario de n bits para su transmisión digital.</p>
+        </div>
+        <div class="info-card">
+          <h4><span class="ic" style="color:var(--red)">④</span> Error</h4>
+          <p>La cuantización introduce un error inevitable. Más bits → menor error → mayor fidelidad.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SLIDE 1: SEÑAL ANALÓGICA ───────────────────── -->
+    <div class="slide" id="slide-1">
+      <div class="slide-badge">Bloque 01 · Señal analógica</div>
+      <div class="slide-title">y = <span>|5 · sin(t)|</span></div>
+      <div class="slide-desc">El código genera una sinusoide rectificada (valor absoluto). La amplitud máxima es 5 V y oscila entre 0 y 5 V. Mueve los controles para ver cómo cambia la forma de onda.</div>
+      <div class="code-wrap">
+        <div class="code-header">
+          <div class="code-dot" style="background:#ff5f57"></div>
+          <div class="code-dot" style="background:#ffbd2e"></div>
+          <div class="code-dot" style="background:#28c840"></div>
+          <span class="code-file">señal.m</span>
+        </div>
+        <pre><span class="var">f</span>  = <span class="num">10</span>;          <span class="cm">% frecuencia de la señal (Hz)</span>
+<span class="var">fm</span> = <span class="num">3.1</span>*<span class="var">f</span>;     <span class="cm">% frecuencia de muestreo</span>
+<span class="var">t</span>  = <span class="num">0</span>:<span class="num">1</span>/<span class="var">fm</span>:<span class="num">100</span>*(<span class="num">1</span>/<span class="var">f</span>);  <span class="cm">% vector de tiempo</span>
+<span class="hl-line"><span class="var">y</span>  = <span class="fn">abs</span>(<span class="num">5</span>*<span class="fn">sin</span>(<span class="var">t</span>));  <span class="cm">% señal analógica</span></span></pre>
+      </div>
+      <div class="canvas-card">
+        <div class="canvas-label">señal analógica · y = |A·sin(2πft)|</div>
+        <canvas id="c1" height="210"></canvas>
+      </div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Frecuencia f</span>
+          <input type="range" id="s1f" min="1" max="20" value="10" step="1">
+          <span class="ctrl-val" id="s1fv">10 Hz</span>
+        </div>
+        <div class="ctrl-row">
+          <span class="ctrl-label">Amplitud A</span>
+          <input type="range" id="s1a" min="1" max="10" value="5" step="0.5">
+          <span class="ctrl-val" id="s1av">5 V</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── SLIDE 2: MUESTREO ──────────────────────────── -->
+    <div class="slide" id="slide-2">
+      <div class="slide-badge">Bloque 02 · Muestreo</div>
+      <div class="slide-title">fm = <span>3.1 · f</span> — Teorema de Nyquist</div>
+      <div class="slide-desc">Para reconstruir correctamente una señal, la frecuencia de muestreo debe ser <strong style="color:var(--txt)">al menos el doble</strong> de la frecuencia de la señal (Nyquist: fm ≥ 2f). Aquí fm = 3.1f — correcto. Prueba bajar fm por debajo de 2f y observa el aliasing.</div>
+      <div class="code-wrap">
+        <div class="code-header">
+          <div class="code-dot" style="background:#ff5f57"></div>
+          <div class="code-dot" style="background:#ffbd2e"></div>
+          <div class="code-dot" style="background:#28c840"></div>
+          <span class="code-file">muestreo.m</span>
+        </div>
+        <pre><span class="var">f</span>  = <span class="num">10</span>;
+<span class="hl-line"><span class="var">fm</span> = <span class="num">3.1</span>*<span class="var">f</span>;   <span class="cm">% frecuencia de muestreo</span></span>
+<span class="var">t</span>  = <span class="num">0</span>:<span class="num">1</span>/<span class="var">fm</span>:<span class="num">100</span>*(<span class="num">1</span>/<span class="var">f</span>);  <span class="cm">% genera 3.1 muestras por ciclo</span></pre>
+      </div>
+      <div class="compare-grid">
+        <div class="canvas-card">
+          <div class="canvas-label">muestreo actual</div>
+          <canvas id="c2a" height="180"></canvas>
+        </div>
+        <div class="canvas-card">
+          <div class="canvas-label">señal reconstruida</div>
+          <canvas id="c2b" height="180"></canvas>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <span class="ctrl-label">fm / f (ratio)</span>
+          <input type="range" id="s2r" min="0.5" max="8" value="3.1" step="0.1">
+          <span class="ctrl-val" id="s2rv">3.1×</span>
+        </div>
+      </div>
+      <div class="legend">
+        <div class="leg"><div class="leg-line" style="background:var(--green)"></div> Señal analógica</div>
+        <div class="leg"><div class="leg-dot-s" style="background:var(--red)"></div> Muestras</div>
+        <div class="leg"><div class="leg-line" style="background:var(--amber); opacity:.7"></div> Reconstruida</div>
+      </div>
+    </div>
+
+    <!-- ── SLIDE 3: CUANTIZACIÓN ──────────────────────── -->
+    <div class="slide" id="slide-3">
+      <div class="slide-badge">Bloque 03 · Cuantización</div>
+      <div class="slide-title">q = <span>A / 2ⁿ</span> — Niveles de cuantización</div>
+      <div class="slide-desc">Con n bits se tienen M = 2ⁿ niveles. El intervalo de cuantización es q = Amplitud / M. Cada muestra se redondea al nivel más cercano usando <code style="font-family:monospace;color:var(--green)">fix(y/q)</code>. A más bits → intervalos más pequeños → mejor calidad.</div>
+      <div class="code-wrap">
+        <div class="code-header">
+          <div class="code-dot" style="background:#ff5f57"></div>
+          <div class="code-dot" style="background:#ffbd2e"></div>
+          <div class="code-dot" style="background:#28c840"></div>
+          <span class="code-file">cuantizacion.m</span>
+        </div>
+        <pre><span class="var">n</span>  = <span class="num">3</span>;              <span class="cm">% número de bits por nivel</span>
+<span class="cm">% M = 2^n = 8 niveles posibles</span>
+<span class="hl-line"><span class="var">q</span>  = <span class="num">5</span>/(<span class="num">2</span>^<span class="var">n</span>);       <span class="cm">% tamaño del intervalo</span></span>
+<span class="hl-line"><span class="var">x0</span> = <span class="fn">fix</span>(<span class="var">y</span>/<span class="var">q</span>);      <span class="cm">% índice del nivel de cuant.</span></span>
+<span class="var">y1</span> = <span class="var">x0</span>*<span class="var">q</span>;          <span class="cm">% reconstrucción</span></pre>
+      </div>
+      <div class="canvas-card">
+        <div class="canvas-label">cuantización · escalones de amplitud</div>
+        <canvas id="c3" height="220"></canvas>
+      </div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Bits n</span>
+          <input type="range" id="s3n" min="1" max="6" value="3" step="1">
+          <span class="ctrl-val" id="s3nv">3 bits · 8 niveles</span>
+        </div>
+      </div>
+      <div class="legend">
+        <div class="leg"><div class="leg-line" style="background:var(--green)"></div> Señal analógica</div>
+        <div class="leg"><div class="leg-line" style="background:var(--amber)"></div> Señal cuantizada</div>
+        <div class="leg"><div class="leg-line" style="background:var(--border2); border-top: 1px dashed #555"></div> Niveles de cuantización</div>
+      </div>
+    </div>
+
+    <!-- ── SLIDE 4: CODIFICACIÓN ──────────────────────── -->
+    <div class="slide" id="slide-4">
+      <div class="slide-badge">Bloque 04 · Codificación binaria</div>
+      <div class="slide-title">y0 = <span>dec2bin(x0, n)</span></div>
+      <div class="slide-desc">Cada índice de nivel x0 se convierte a su representación binaria con n bits. La tabla muestra las primeras muestras codificadas. Es el dato que se transmite por el canal digital.</div>
+      <div class="code-wrap">
+        <div class="code-header">
+          <div class="code-dot" style="background:#ff5f57"></div>
+          <div class="code-dot" style="background:#ffbd2e"></div>
+          <div class="code-dot" style="background:#28c840"></div>
+          <span class="code-file">codificacion.m</span>
+        </div>
+        <pre><span class="var">n</span>  = <span class="num">3</span>;              <span class="cm">% bits por nivel</span>
+<span class="var">q</span>  = <span class="num">5</span>/(<span class="num">2</span>^<span class="var">n</span>);
+<span class="var">x0</span> = <span class="fn">fix</span>(<span class="var">y</span>/<span class="var">q</span>);
+<span class="hl-line"><span class="var">y0</span> = <span class="fn">dec2bin</span>(<span class="var">x0</span>, <span class="var">n</span>)  <span class="cm">% convierte a binario</span></span>
+<span class="cm">% Ejemplo: x0=3 → '011', x0=7 → '111'</span></pre>
+      </div>
+      <div class="canvas-card">
+        <div class="canvas-label">tren de bits PCM</div>
+        <canvas id="c4b" height="100"></canvas>
+      </div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Bits n</span>
+          <input type="range" id="s4n" min="1" max="6" value="3" step="1">
+          <span class="ctrl-val" id="s4nv">3 bits</span>
+        </div>
+      </div>
+      <div style="margin-top:4px">
+        <div style="font-size:11px;color:var(--txt2);margin-bottom:8px;font-family:monospace">Primeras 24 muestras codificadas (decimal → binario):</div>
+        <div class="bits-scroll"><div class="bits-grid" id="bitsGrid"></div></div>
+      </div>
+    </div>
+
+    <!-- ── SLIDE 5: RECONSTRUCCIÓN ────────────────────── -->
+    <div class="slide" id="slide-5">
+      <div class="slide-badge">Bloque 05 · Reconstrucción</div>
+      <div class="slide-title">y1 = <span>x0 · q</span> — Señal reconstruida</div>
+      <div class="slide-desc">La señal se reconstruye multiplicando el índice de nivel por el intervalo de cuantización. Compara la señal original (verde) vs. la reconstruida (naranja). La diferencia visual es el error de cuantización.</div>
+      <div class="code-wrap">
+        <div class="code-header">
+          <div class="code-dot" style="background:#ff5f57"></div>
+          <div class="code-dot" style="background:#ffbd2e"></div>
+          <div class="code-dot" style="background:#28c840"></div>
+          <span class="code-file">reconstruccion.m</span>
+        </div>
+        <pre><span class="var">q</span>  = <span class="num">5</span>/(<span class="num">2</span>^<span class="var">n</span>);
+<span class="var">x0</span> = <span class="fn">fix</span>(<span class="var">y</span>/<span class="var">q</span>);
+<span class="hl-line"><span class="var">y1</span> = <span class="var">x0</span>*<span class="var">q</span>;   <span class="cm">% señal reconstruida</span></span>
+<span class="fn">plot</span>(<span class="var">t</span>, <span class="var">y</span>,  <span class="num">'r'</span>)  <span class="cm">% señal original</span>
+<span class="fn">plot</span>(<span class="var">t</span>, <span class="var">y1</span>, <span class="num">'b'</span>)  <span class="cm">% señal reconstruida</span></pre>
+      </div>
+      <div class="canvas-card">
+        <div class="canvas-label">original vs. reconstruida</div>
+        <canvas id="c5" height="220"></canvas>
+      </div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Bits n</span>
+          <input type="range" id="s5n" min="1" max="8" value="3" step="1">
+          <span class="ctrl-val" id="s5nv">3 bits · 8 niveles</span>
+        </div>
+      </div>
+      <div class="legend">
+        <div class="leg"><div class="leg-line" style="background:var(--green)"></div> Original y</div>
+        <div class="leg"><div class="leg-line" style="background:var(--amber)"></div> Reconstruida y1 = x0·q</div>
+      </div>
+    </div>
+
+    <!-- ── SLIDE 6: ERROR ─────────────────────────────── -->
+    <div class="slide" id="slide-6">
+      <div class="slide-badge">Bloque 06 · Error de cuantización</div>
+      <div class="slide-title">eam = <span>Σ|y1−y| / K</span></div>
+      <div class="slide-desc">El error medio absoluto mide qué tan diferente es la señal reconstruida de la original. A más bits → intervalos más pequeños → menor error. ¡Experimenta!</div>
+      <div class="code-wrap">
+        <div class="code-header">
+          <div class="code-dot" style="background:#ff5f57"></div>
+          <div class="code-dot" style="background:#ffbd2e"></div>
+          <div class="code-dot" style="background:#28c840"></div>
+          <span class="code-file">error.m</span>
+        </div>
+        <pre><span class="var">K</span>   = <span class="fn">length</span>(<span class="var">y</span>);           <span class="cm">% número de muestras</span>
+<span class="var">e</span>   = <span class="fn">abs</span>(<span class="var">y1</span> - <span class="var">y</span>);        <span class="cm">% error por muestra</span>
+<span class="hl-line"><span class="var">eam</span> = <span class="fn">sum</span>(<span class="var">e</span>)/<span class="var">K</span>            <span class="cm">% error medio absoluto</span></span></pre>
+      </div>
+      <div class="canvas-card">
+        <div class="canvas-label">señal de error e = |y1 − y|</div>
+        <canvas id="c6" height="180"></canvas>
+      </div>
+      <div class="controls">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Bits n</span>
+          <input type="range" id="s6n" min="1" max="10" value="3" step="1">
+          <span class="ctrl-val" id="s6nv">3 bits</span>
+        </div>
+      </div>
+      <div class="stats-row" id="errStats">
+        <div class="stat-card">
+          <div class="stat-num" id="statM" style="color:var(--blue)">8</div>
+          <div class="stat-lbl">Niveles M = 2ⁿ</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="statQ" style="color:var(--amber)">0.625</div>
+          <div class="stat-lbl">Intervalo q (V)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-num" id="statE" style="color:var(--red)">0.21</div>
+          <div class="stat-lbl">Error medio (V)</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- BOTTOM NAV -->
+<footer class="bottomnav">
+  <button class="nav-btn" id="btnPrev" onclick="prev()" disabled>← Anterior</button>
+  <div class="nav-hint">← → teclas de flecha para navegar</div>
+  <button class="nav-btn primary" id="btnNext" onclick="next()">Siguiente →</button>
+</footer>
+
+<script>
+/* ── STATE ─────────────────────────────────────────────── */
+let cur = 0;
+const N_SLIDES = 7;
+
+/* ── NAVIGATION ────────────────────────────────────────── */
+function goTo(i) {
+  const slides = document.querySelectorAll('.slide');
+  const items  = document.querySelectorAll('.menu-item');
+  const dots   = document.querySelectorAll('.dot');
+  slides[cur].classList.remove('active');
+  items[cur].classList.remove('active');
+  dots[cur].classList.remove('active');
+  cur = i;
+  slides[cur].classList.add('active');
+  items[cur].classList.add('active');
+  dots[cur].classList.add('active');
+  document.getElementById('counter').textContent = `${cur+1} / ${N_SLIDES}`;
+  document.getElementById('btnPrev').disabled = cur === 0;
+  document.getElementById('btnNext').disabled = cur === N_SLIDES - 1;
+  document.getElementById('stage').scrollTop = 0;
+  drawAll();
+}
+function next() { if(cur < N_SLIDES-1) goTo(cur+1); }
+function prev() { if(cur > 0) goTo(cur-1); }
+document.addEventListener('keydown', e => {
+  if(e.key==='ArrowRight'||e.key==='ArrowDown') next();
+  if(e.key==='ArrowLeft'||e.key==='ArrowUp') prev();
+});
+
+/* Build dots */
+(function(){
+  const d = document.getElementById('dots');
+  for(let i=0;i<N_SLIDES;i++){
+    const b = document.createElement('button');
+    b.className = 'dot' + (i===0?' active':'');
+    b.onclick = ()=>goTo(i);
+    d.appendChild(b);
+  }
+})();
+
+/* ── SIGNAL HELPERS ────────────────────────────────────── */
+function makeSignal(f, A, fm, cycles){
+  const dur = cycles/f;
+  const dt  = 1/fm;
+  const pts = [];
+  for(let t=0; t<=dur+dt*0.5; t+=dt)
+    pts.push({t, y: Math.abs(A*Math.sin(2*Math.PI*f*t))});
+  return pts;
+}
+
+function ctxSetup(canvas, label){
+  const W = canvas.offsetWidth || 700;
+  canvas.width  = W * devicePixelRatio;
+  canvas.height = canvas.offsetHeight * devicePixelRatio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  const w = W;
+  const h = canvas.offsetHeight;
+  return {ctx, w, h};
+}
+
+function drawGrid(ctx, w, h, pad, A){
+  ctx.strokeStyle = '#ffffff08';
+  ctx.lineWidth = 1;
+  for(let i=1;i<4;i++){
+    const y = pad + (h-2*pad)*(1 - i/4);
+    ctx.beginPath(); ctx.moveTo(pad,y); ctx.lineTo(w-pad,y); ctx.stroke();
+  }
+  ctx.strokeStyle = '#ffffff14';
+  for(let i=1;i<5;i++){
+    const x = pad + (w-2*pad)*i/5;
+    ctx.beginPath(); ctx.moveTo(x,pad); ctx.lineTo(x,h-pad); ctx.stroke();
+  }
+}
+
+function toXY(t, y, tMin, tMax, A, w, h, pad){
+  const x = pad + (t-tMin)/(tMax-tMin)*(w-2*pad);
+  const yy = pad + (1-y/A)*(h-2*pad);
+  return {x, y:yy};
+}
+
+/* ── SLIDE 0 · INTRO ANIMATION ─────────────────────────── */
+let phase0 = 0;
+function drawSlide0(){
+  const canvas = document.getElementById('c0');
+  if(!canvas) return;
+  const {ctx,w,h} = ctxSetup(canvas,'');
+  ctx.clearRect(0,0,w,h);
+  const pad = 28, A = 5, f = 8, fm = 3.1*f;
+  const pts = makeSignal(f, A, 500, 3);
+  const tMax = pts[pts.length-1].t;
+  const tMin = 0;
+
+  drawGrid(ctx,w,h,pad,A);
+
+  // Analog signal
+  ctx.strokeStyle = '#00e5a0'; ctx.lineWidth = 2; ctx.beginPath();
+  pts.forEach((p,i)=>{
+    const {x,y} = toXY(p.t,p.y,tMin,tMax,A,w,h,pad);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Samples
+  const samplePts = makeSignal(f, A, fm, 3);
+  samplePts.forEach(p=>{
+    const {x,y} = toXY(p.t,p.y,tMin,tMax,A,w,h,pad);
+    ctx.fillStyle='#ff4d6d';
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle='#ff4d6d44'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x,h-pad); ctx.lineTo(x,y); ctx.stroke();
+  });
+
+  // Quantized steps (n=3)
+  const n=3, q=A/(Math.pow(2,n));
+  ctx.strokeStyle='#f0a500'; ctx.lineWidth=1.5; ctx.beginPath();
+  samplePts.forEach((p,i)=>{
+    const x0 = Math.floor(p.y/q);
+    const yq  = x0*q;
+    const {x,y:yy} = toXY(p.t,yq,tMin,tMax,A,w,h,pad);
+    if(i===0) ctx.moveTo(x,yy);
+    else {
+      const prev = samplePts[i-1];
+      const {x:xp} = toXY(prev.t,0,tMin,tMax,A,w,h,pad);
+      ctx.lineTo(x,yy);
+    }
+    ctx.lineTo(x,yy);
+  });
+  ctx.stroke();
+
+  // Labels
+  ctx.font = '12px "JetBrains Mono"';
+  ctx.fillStyle = '#00e5a0'; ctx.fillText('señal analógica', pad+4, pad+16);
+  ctx.fillStyle = '#ff4d6d'; ctx.fillText('muestras', pad+4, pad+32);
+  ctx.fillStyle = '#f0a500'; ctx.fillText('cuantizada', pad+4, pad+48);
+}
+
+/* ── SLIDE 1 ────────────────────────────────────────────── */
+function drawSlide1(){
+  const canvas = document.getElementById('c1');
+  if(!canvas) return;
+  const f  = +document.getElementById('s1f').value;
+  const A  = +document.getElementById('s1a').value;
+  const fm = 3.1*f;
+  const pts = makeSignal(f, A, 500, 4);
+  const {ctx,w,h} = ctxSetup(canvas,'');
+  ctx.clearRect(0,0,w,h);
+  const pad=30, tMax=pts[pts.length-1].t;
+
+  drawGrid(ctx,w,h,pad,A);
+
+  // Fill
+  ctx.beginPath();
+  pts.forEach((p,i)=>{
+    const {x,y} = toXY(p.t,p.y,0,tMax,A,w,h,pad);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.lineTo(toXY(pts[pts.length-1].t,0,0,tMax,A,w,h,pad).x, h-pad);
+  ctx.lineTo(toXY(0,0,0,tMax,A,w,h,pad).x, h-pad);
+  ctx.closePath();
+  ctx.fillStyle = '#00e5a010'; ctx.fill();
+
+  ctx.strokeStyle='#00e5a0'; ctx.lineWidth=2.5; ctx.beginPath();
+  pts.forEach((p,i)=>{
+    const {x,y}=toXY(p.t,p.y,0,tMax,A,w,h,pad);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Axis labels
+  ctx.font='11px "JetBrains Mono"'; ctx.fillStyle='#4a5568';
+  ctx.fillText(`A = ${A.toFixed(1)} V`, pad+4, pad+14);
+  ctx.fillText(`f = ${f} Hz`, pad+4, h-pad-6);
+}
+
+/* ── SLIDE 2 ────────────────────────────────────────────── */
+function drawSlide2(){
+  const cA = document.getElementById('c2a');
+  const cB = document.getElementById('c2b');
+  if(!cA||!cB) return;
+  const ratio = +document.getElementById('s2r').value;
+  const f=10, A=5, fm=ratio*f;
+  const analog = makeSignal(f,A,500,3);
+  const samples = makeSignal(f,A,fm,3);
+  const tMax = analog[analog.length-1].t;
+
+  // Left canvas: signal + sample dots
+  {
+    const {ctx,w,h} = ctxSetup(cA,'');
+    ctx.clearRect(0,0,w,h);
+    const pad=24;
+    drawGrid(ctx,w,h,pad,A);
+    ctx.strokeStyle='#00e5a060'; ctx.lineWidth=1.5; ctx.beginPath();
+    analog.forEach((p,i)=>{
+      const {x,y}=toXY(p.t,p.y,0,tMax,A,w,h,pad);
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    samples.forEach(p=>{
+      const {x,y}=toXY(p.t,p.y,0,tMax,A,w,h,pad);
+      ctx.strokeStyle='#ff4d6d'; ctx.lineWidth=0.8;
+      ctx.beginPath(); ctx.moveTo(x,h-pad); ctx.lineTo(x,y); ctx.stroke();
+      ctx.fillStyle='#ff4d6d';
+      ctx.beginPath(); ctx.arc(x,y,3.5,0,Math.PI*2); ctx.fill();
+    });
+    // Nyquist warning
+    ctx.font='11px "JetBrains Mono"';
+    if(ratio<2){ ctx.fillStyle='#ff4d6d'; ctx.fillText('⚠ ALIASING', pad, pad+14); }
+    else { ctx.fillStyle='#00e5a0'; ctx.fillText(`fm=${fm.toFixed(1)} Hz ✓`, pad, pad+14); }
+  }
+
+  // Right canvas: hold reconstruction
+  {
+    const {ctx,w,h} = ctxSetup(cB,'');
+    ctx.clearRect(0,0,w,h);
+    const pad=24;
+    drawGrid(ctx,w,h,pad,A);
+    ctx.strokeStyle='#f0a500'; ctx.lineWidth=2; ctx.beginPath();
+    samples.forEach((p,i)=>{
+      const {x,y}=toXY(p.t,p.y,0,tMax,A,w,h,pad);
+      if(i===0){ctx.moveTo(x,y);return;}
+      const prev=samples[i-1];
+      const {x:xp,y:yp}=toXY(prev.t,prev.y,0,tMax,A,w,h,pad);
+      ctx.lineTo(x,yp); ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+    ctx.strokeStyle='#00e5a030'; ctx.lineWidth=1; ctx.beginPath();
+    analog.forEach((p,i)=>{
+      const {x,y}=toXY(p.t,p.y,0,tMax,A,w,h,pad);
+      i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  }
+}
+
+/* ── SLIDE 3 ────────────────────────────────────────────── */
+function drawSlide3(){
+  const canvas = document.getElementById('c3');
+  if(!canvas) return;
+  const n = +document.getElementById('s3n').value;
+  const f=10, A=5, fm=3.1*f;
+  const M = Math.pow(2,n), q=A/M;
+  const analog  = makeSignal(f,A,500,3);
+  const samples = makeSignal(f,A,fm,3);
+  const tMax = analog[analog.length-1].t;
+  const {ctx,w,h} = ctxSetup(canvas,'');
+  ctx.clearRect(0,0,w,h);
+  const pad=30;
+  drawGrid(ctx,w,h,pad,A);
+
+  // Draw quantization levels
+  for(let i=0;i<=M;i++){
+    const yv = i*q;
+    if(yv>A) break;
+    const yy = pad+(1-yv/A)*(h-2*pad);
+    ctx.strokeStyle='#ffffff08'; ctx.lineWidth=0.8;
+    ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(pad,yy); ctx.lineTo(w-pad,yy); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font='9px "JetBrains Mono"'; ctx.fillStyle='#4a5568';
+    ctx.fillText(i,pad-20,yy+4);
+  }
+
+  // Analog
+  ctx.strokeStyle='#00e5a060'; ctx.lineWidth=1.5; ctx.beginPath();
+  analog.forEach((p,i)=>{
+    const {x,y}=toXY(p.t,p.y,0,tMax,A,w,h,pad);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Quantized stepped
+  ctx.strokeStyle='#f0a500'; ctx.lineWidth=2.5; ctx.beginPath();
+  let first=true;
+  samples.forEach((p,i)=>{
+    const x0=Math.floor(p.y/q), yq=x0*q;
+    const {x,y}=toXY(p.t,yq,0,tMax,A,w,h,pad);
+    if(first){ctx.moveTo(x,y);first=false;return;}
+    const prev=samples[i-1];
+    const x0p=Math.floor(prev.y/q), yqp=x0p*q;
+    const {x:xp,y:yp}=toXY(prev.t,yqp,0,tMax,A,w,h,pad);
+    ctx.lineTo(x,yp); ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Sample dots
+  samples.forEach(p=>{
+    const x0=Math.floor(p.y/q), yq=x0*q;
+    const {x,y}=toXY(p.t,yq,0,tMax,A,w,h,pad);
+    ctx.fillStyle='#f0a500';
+    ctx.beginPath(); ctx.arc(x,y,3,0,Math.PI*2); ctx.fill();
+  });
+
+  ctx.font='11px "JetBrains Mono"'; ctx.fillStyle='#f0a500';
+  ctx.fillText(`M=${M} niveles · q=${q.toFixed(3)} V`, pad, pad+14);
+}
+
+/* ── SLIDE 4 ────────────────────────────────────────────── */
+function drawSlide4(){
+  const canvas = document.getElementById('c4b');
+  if(!canvas) return;
+  const n = +document.getElementById('s4n').value;
+  const f=10, A=5, fm=3.1*f;
+  const M=Math.pow(2,n), q=A/M;
+  const samples = makeSignal(f,A,fm,3);
+  const {ctx,w,h} = ctxSetup(canvas,'');
+  ctx.clearRect(0,0,w,h);
+  const pad=16;
+  const bitW = (w-2*pad) / Math.min(samples.length*n, 200);
+  const allBits = [];
+  samples.forEach(p=>{ const x0=Math.floor(p.y/q); allBits.push(...x0.toString(2).padStart(n,'0').split('').map(Number)); });
+  const show = allBits.slice(0, Math.floor((w-2*pad)/Math.max(bitW,4)));
+  show.forEach((b,i)=>{
+    const x = pad + i*Math.max(bitW,4);
+    const bw = Math.max(bitW,4)-1;
+    ctx.fillStyle = b===1 ? '#00e5a0' : '#1a2033';
+    ctx.fillRect(x, pad, bw, h-2*pad);
+    ctx.strokeStyle='#00000040'; ctx.lineWidth=0.5;
+    ctx.strokeRect(x, pad, bw, h-2*pad);
+    if(bw>10){
+      ctx.font='9px "JetBrains Mono"'; ctx.fillStyle= b===1?'#000':'#4a5568';
+      ctx.textAlign='center'; ctx.fillText(b, x+bw/2, h/2+4);
+    }
+  });
+  ctx.textAlign='start';
+
+  // Bits grid
+  const grid = document.getElementById('bitsGrid');
+  grid.innerHTML='';
+  const show24 = samples.slice(0,24);
+  show24.forEach((p,i)=>{
+    const x0=Math.floor(p.y/q);
+    const bin=x0.toString(2).padStart(n,'0');
+    const card=document.createElement('div');
+    card.className='bit-card';
+    card.innerHTML=`<div class="bit-bin">${bin}</div><div class="bit-dec">dec: ${x0}</div>`;
+    grid.appendChild(card);
+  });
+}
+
+/* ── SLIDE 5 ────────────────────────────────────────────── */
+function drawSlide5(){
+  const canvas = document.getElementById('c5');
+  if(!canvas) return;
+  const n=+document.getElementById('s5n').value;
+  const f=10, A=5, fm=3.1*f;
+  const M=Math.pow(2,n), q=A/M;
+  const samples = makeSignal(f,A,fm,3);
+  const analog  = makeSignal(f,A,500,3);
+  const tMax=analog[analog.length-1].t;
+  const {ctx,w,h} = ctxSetup(canvas,'');
+  ctx.clearRect(0,0,w,h);
+  const pad=30;
+  drawGrid(ctx,w,h,pad,A);
+
+  // Analog
+  ctx.strokeStyle='#00e5a0'; ctx.lineWidth=2; ctx.beginPath();
+  analog.forEach((p,i)=>{
+    const {x,y}=toXY(p.t,p.y,0,tMax,A,w,h,pad);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Reconstructed
+  ctx.strokeStyle='#f0a500'; ctx.lineWidth=2; ctx.beginPath();
+  let first=true;
+  samples.forEach((p,i)=>{
+    const x0=Math.floor(p.y/q), yq=x0*q;
+    const {x,y}=toXY(p.t,yq,0,tMax,A,w,h,pad);
+    if(first){ctx.moveTo(x,y);first=false;return;}
+    const prev=samples[i-1];
+    const {y:yp}=toXY(prev.t,Math.floor(prev.y/q)*q,0,tMax,A,w,h,pad);
+    ctx.lineTo(x,yp); ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  ctx.font='11px "JetBrains Mono"'; ctx.fillStyle='#f0a500';
+  ctx.fillText(`n=${n} bits · M=${M} · q=${q.toFixed(3)} V`, pad, pad+14);
+}
+
+/* ── SLIDE 6 ────────────────────────────────────────────── */
+function drawSlide6(){
+  const canvas=document.getElementById('c6');
+  if(!canvas) return;
+  const n=+document.getElementById('s6n').value;
+  const f=10, A=5, fm=3.1*f;
+  const M=Math.pow(2,n), q=A/M;
+  const samples=makeSignal(f,A,fm,3);
+  const analog =makeSignal(f,A,500,3);
+  const tMax=analog[analog.length-1].t;
+  const {ctx,w,h}=ctxSetup(canvas,'');
+  ctx.clearRect(0,0,w,h);
+  const pad=30;
+
+  // Compute errors at sample points
+  const eMax=q;
+  drawGrid(ctx,w,h,pad,eMax||1);
+
+  ctx.strokeStyle='#ff4d6d'; ctx.lineWidth=2; ctx.beginPath();
+  let first=true;
+  samples.forEach(p=>{
+    const x0=Math.floor(p.y/q), yq=x0*q;
+    const e=Math.abs(p.y-yq);
+    const {x,y}=toXY(p.t,e,0,tMax,eMax||1,w,h,pad);
+    if(first){ctx.moveTo(x,y);first=false;}
+    else ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  // Fill under
+  const errs=samples.map(p=>{const x0=Math.floor(p.y/q);return Math.abs(p.y-x0*q);});
+  ctx.beginPath();
+  samples.forEach((p,i)=>{
+    const {x,y}=toXY(p.t,errs[i],0,tMax,eMax||1,w,h,pad);
+    i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+  });
+  ctx.lineTo(toXY(samples[samples.length-1].t,0,0,tMax,eMax||1,w,h,pad).x, h-pad);
+  ctx.lineTo(pad, h-pad); ctx.closePath();
+  ctx.fillStyle='#ff4d6d18'; ctx.fill();
+
+  // Stats
+  const sumE=errs.reduce((a,b)=>a+b,0);
+  const eam=sumE/errs.length;
+  document.getElementById('statM').textContent=M;
+  document.getElementById('statQ').textContent=q.toFixed(4);
+  document.getElementById('statE').textContent=eam.toFixed(4);
+  ctx.font='11px "JetBrains Mono"'; ctx.fillStyle='#ff4d6d';
+  ctx.fillText(`eam = ${eam.toFixed(4)} V`, pad, pad+14);
+}
+
+/* ── CONTROL WIRING ────────────────────────────────────── */
+function wire(id, outId, fmt, draw){
+  const el=document.getElementById(id);
+  const out=document.getElementById(outId);
+  if(!el) return;
+  el.addEventListener('input', ()=>{ out.textContent=fmt(+el.value); draw(); });
+}
+
+wire('s1f','s1fv', v=>`${v} Hz`, drawSlide1);
+wire('s1a','s1av', v=>`${v} V`,  drawSlide1);
+wire('s2r','s2rv', v=>`${v.toFixed(1)}×`, drawSlide2);
+wire('s3n','s3nv', v=>`${v} bits · ${Math.pow(2,v)} niveles`, drawSlide3);
+wire('s4n','s4nv', v=>`${v} bits`, drawSlide4);
+wire('s5n','s5nv', v=>`${v} bits · ${Math.pow(2,v)} niveles`, drawSlide5);
+wire('s6n','s6nv', v=>`${v} bits`, drawSlide6);
+
+/* ── DRAW ALL ───────────────────────────────────────────── */
+function drawAll(){
+  const fns=[drawSlide0,drawSlide1,drawSlide2,drawSlide3,drawSlide4,drawSlide5,drawSlide6];
+  fns[cur]();
+}
+
+window.addEventListener('resize', drawAll);
+window.addEventListener('load', ()=>{ goTo(0); });
+</script>
+</body>
+</html>
